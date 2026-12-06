@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML para APK Studio</title>
+
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              950: '#090d11',
+              900: '#0f141a',
+              800: '#161d26',
+              700: '#212b38',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- JSZip via CDN para gerar o projeto Android .ZIP real -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <style>
+    /* Ajustes finos de scrollbar e animações */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f141a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #212b38;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #10b981;
+    }
+    .phone-notch {
+      width: 110px;
+      height: 22px;
+      background: #090d11;
+      border-bottom-left-radius: 14px;
+      border-bottom-right-radius: 14px;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-studio-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Container de Toasts (substitui alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Cabeçalho -->
+  <header class="sticky top-0 z-30 bg-studio-950/85 backdrop-blur-md border-b border-studio-700/70">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+          <!-- Ícone SVG Android + Código -->
+          <svg class="w-6 h-6 text-studio-950" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
+            HTML para APK <span class="text-emerald-400">Studio</span>
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">Empacotador Android WebView, Cloud Build &amp; PWA</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-load-sample" type="button" class="px-3 py-2 text-xs sm:text-sm font-medium rounded-xl bg-studio-800 hover:bg-studio-700 text-emerald-400 border border-emerald-500/30 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span>Testar Exemplo</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Aviso de Transparência Técnica (Recolhível) -->
+    <section class="rounded-2xl bg-studio-900 border border-studio-700/80 overflow-hidden">
+      <button id="btn-toggle-info" type="button" class="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-studio-800/50 transition">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-xs sm:text-sm font-semibold text-slate-200">Como funciona a geração de APK no Chrome? (Leia em 30s)</span>
+        </div>
+        <svg id="icon-info-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+      <div id="panel-info" class="hidden px-4 pb-4 pt-1 border-t border-studio-700/60 text-xs sm:text-sm text-slate-300 space-y-3">
+        <p class="leading-relaxed">
+          <strong class="text-emerald-400">Transparência técnica:</strong> O Chrome não possui compilador Java/Kotlin nativo para gerar arquivos binários <code class="px-1.5 py-0.5 rounded bg-studio-800 text-emerald-300 font-mono text-xs">classes.dex</code> nem assinar pacotes Android (v2/v3) 100% offline. Por isso, este Studio oferece <strong>3 caminhos reais e funcionais</strong>:
+        </p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="p-3 rounded-xl bg-studio-800/70 border border-studio-700/60">
+            <div class="font-semibold text-white mb-1">1. Projeto .ZIP + Auto-Build</div>
+            <p class="text-xs text-slate-400">Baixa o projeto Android completo em Kotlin já com workflow do GitHub Actions. Basta subir num repositório gratuito no GitHub e baixar o <code class="text-slate-200">.apk</code> em ~2 min.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-studio-800/70 border border-studio-700/60">
+            <div class="font-semibold text-white mb-1">2. Compilar Direto na Nuvem</div>
+            <p class="text-xs text-slate-400">Cole seu Token do GitHub uma única vez. O próprio app cria o repositório, envia os arquivos, acompanha a compilação ao vivo e libera o download do <code class="text-slate-200">.apk</code> aqui mesmo.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-studio-800/70 border border-studio-700/60">
+            <div class="font-semibold text-white mb-1">3. Versão PWA (Instantâneo)</div>
+            <p class="text-xs text-slate-400">Gera um HTML turbinado com ícone e manifesto para você abrir no Chrome e tocar em <em>"Adicionar à tela inicial"</em>, rodando em tela cheia sem barra de endereço.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Grid Principal: Esquerda (Entrada + Configs) | Direita (Preview Smartphone) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Coluna Esquerda (7 cols no desktop) -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- Card 1: Entrada do HTML -->
+        <section class="rounded-2xl bg-studio-900 border border-studio-700/80 p-4 sm:p-6 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-400 font-bold text-xs flex items-center justify-center border border-emerald-500/30">1</span>
+              <h2 class="text-base font-bold text-white">Código HTML do App</h2>
+            </div>
+
+            <!-- Abas Upload / Colar -->
+            <div class="flex p-1 rounded-xl bg-studio-950 border border-studio-700/80">
+              <button id="tab-upload" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-500 text-studio-950 transition">
+                Enviar Arquivo
+              </button>
+              <button id="tab-paste" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition">
+                Colar Código
+              </button>
+            </div>
+          </div>
+
+          <!-- Painel Upload -->
+          <div id="view-upload" class="space-y-3">
+            <label id="drop-zone" for="html-file-input" class="flex flex-col items-center justify-center w-full min-h-[160px] p-6 border-2 border-dashed border-studio-700 hover:border-emerald-500/70 rounded-2xl bg-studio-950/60 cursor-pointer transition group text-center">
+              <div class="w-12 h-12 rounded-2xl bg-studio-800 group-hover:bg-emerald-500/15 flex items-center justify-center mb-3 transition">
+                <svg class="w-6 h-6 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+              </div>
+              <p class="text-sm font-medium text-slate-200">Toque para escolher ou arraste seu <span class="text-emerald-400">.html</span> ou <span class="text-emerald-400">.zip</span></p>
+              <p class="text-xs text-slate-500 mt-1">Aceita arquivo HTML único ou pacote ZIP com index.html, CSS, JS e imagens</p>
+              <input id="html-file-input" type="file" class="hidden" />
+            </label>
+
+            <!-- Status do arquivo carregado -->
+            <div id="file-status" class="hidden items-center justify-between p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs">
+              <div class="flex items-center gap-2 truncate">
+                <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span id="file-name-label" class="font-medium text-emerald-200 truncate">index.html</span>
+                <span id="file-size-label" class="text-emerald-400/80 shrink-0"></span>
+              </div>
+              <button id="btn-clear-html" type="button" class="text-slate-400 hover:text-rose-400 font-medium ml-2">Limpar</button>
+            </div>
+          </div>
+
+          <!-- Painel Colar Código -->
+          <div id="view-paste" class="hidden space-y-2">
+            <textarea id="html-code-input" rows="8" spellcheck="false" placeholder="<!DOCTYPE html>&#10;<html>&#10;  <body>&#10;    <h1>Olá, Mundo!</h1>&#10;  </body>&#10;</html>" class="w-full p-3.5 rounded-xl bg-studio-950 border border-studio-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-mono text-xs text-emerald-100 placeholder-slate-600 resize-y"></textarea>
+            <div class="flex items-center justify-between text-xs text-slate-400">
+              <span>A pré-visualização atualiza automaticamente.</span>
+              <span id="char-count" class="font-mono">0 caracteres</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Card 2: Configurações do Aplicativo -->
+        <section class="rounded-2xl bg-studio-900 border border-studio-700/80 p-4 sm:p-6 shadow-xl space-y-5">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-400 font-bold text-xs flex items-center justify-center border border-emerald-500/30">2</span>
+            <h2 class="text-base font-bold text-white">Configurações do App</h2>
+          </div>
+
+          <!-- Ícone + Campos básicos -->
+          <div class="flex flex-col sm:flex-row gap-4 items-start">
+            <!-- Upload de Ícone -->
+            <div class="flex sm:flex-col items-center gap-3 shrink-0">
+              <div class="relative group">
+                <canvas id="icon-preview-canvas" width="96" height="96" class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-studio-700 shadow-lg bg-studio-950"></canvas>
+                <label for="icon-file-input" class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 rounded-2xl flex items-center justify-center cursor-pointer transition">
+                  <span class="text-xs font-semibold text-white">Alterar</span>
+                </label>
+                <input id="icon-file-input" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+              </div>
+              <div class="text-left sm:text-center">
+                <label for="icon-file-input" class="inline-block text-xs font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer">
+                  Subir Ícone
+                </label>
+                <p class="text-[11px] text-slate-500">PNG/JPG (512px)</p>
+                <button id="btn-reset-icon" type="button" class="hidden text-[11px] text-slate-400 hover:text-rose-400 mt-0.5">Usar padrão</button>
+              </div>
+            </div>
+
+            <!-- Inputs Nome, Pacote, Versão -->
+            <div class="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div class="sm:col-span-2">
+                <label for="app-name" class="block text-xs font-medium text-slate-300 mb-1">Nome do Aplicativo</label>
+                <input id="app-name" type="text" value="Meu App" placeholder="Ex: Minha Loja" class="w-full px-3.5 py-2.5 rounded-xl bg-studio-950 border border-studio-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none text-sm text-white" />
+              </div>
+              <div>
+                <label for="package-id" class="block text-xs font-medium text-slate-300 mb-1">ID do Pacote</label>
+                <input id="package-id" type="text" value="com.meuapp.web" placeholder="com.exemplo.app" class="w-full px-3.5 py-2.5 rounded-xl bg-studio-950 border border-studio-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none text-sm font-mono text-emerald-300" />
+              </div>
+              <div>
+                <label for="app-version" class="block text-xs font-medium text-slate-300 mb-1">Versão</label>
+                <input id="app-version" type="text" value="1.0.0" placeholder="1.0.0" class="w-full px-3.5 py-2.5 rounded-xl bg-studio-950 border border-studio-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none text-sm font-mono text-white" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Orientação da Tela -->
+          <div class="pt-2 border-t border-studio-800">
+            <label for="screen-orientation" class="block text-xs font-medium text-slate-300 mb-1.5">Orientação da Tela</label>
+            <select id="screen-orientation" class="w-full sm:w-64 px-3.5 py-2.5 rounded-xl bg-studio-950 border border-studio-700 focus:border-emerald-500 outline-none text-sm text-white">
+              <option value="unspecified">Automática (Sensor)</option>
+              <option value="portrait">Retrato (Portrait / Vertical)</option>
+              <option value="landscape">Paisagem (Landscape / Horizontal)</option>
+            </select>
+          </div>
+
+          <!-- Opções da WebView (Toggles) -->
+          <div class="pt-2 border-t border-studio-800">
+            <span class="block text-xs font-medium text-slate-300 mb-3">Recursos da WebView Android</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <!-- Toggle JS -->
+              <label class="flex items-center justify-between p-3 rounded-xl bg-studio-950/70 border border-studio-800 cursor-pointer hover:border-studio-700 transition">
+                <span class="text-xs font-medium text-slate-200">Ativar JavaScript</span>
+                <input id="opt-js" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded cursor-pointer" />
+              </label>
+              <!-- Toggle DOM Storage -->
+              <label class="flex items-center justify-between p-3 rounded-xl bg-studio-950/70 border border-studio-800 cursor-pointer hover:border-studio-700 transition">
+                <span class="text-xs font-medium text-slate-200">DOM Storage / LocalStorage</span>
+                <input id="opt-dom" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded cursor-pointer" />
+              </label>
+              <!-- Toggle Internet -->
+              <label class="flex items-center justify-between p-3 rounded-xl bg-studio-950/70 border border-studio-800 cursor-pointer hover:border-studio-700 transition">
+                <span class="text-xs font-medium text-slate-200">Permitir Acesso à Internet</span>
+                <input id="opt-internet" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded cursor-pointer" />
+              </label>
+              <!-- Toggle Fullscreen -->
+              <label class="flex items-center justify-between p-3 rounded-xl bg-studio-950/70 border border-studio-800 cursor-pointer hover:border-studio-700 transition">
+                <span class="text-xs font-medium text-slate-200">Tela Cheia / Imersivo</span>
+                <input id="opt-fullscreen" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer" />
+              </label>
+              <!-- Toggle Zoom -->
+              <label class="flex items-center justify-between p-3 rounded-xl bg-studio-950/70 border border-studio-800 cursor-pointer hover:border-studio-700 transition sm:col-span-2">
+                <span class="text-xs font-medium text-slate-200">Permitir Zoom (Pinça na tela)</span>
+                <input id="opt-zoom" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer" />
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Coluna Direita (5 cols no desktop): Pré-visualização Smartphone -->
+      <div class="lg:col-span-5 lg:sticky lg:top-20">
+        <section class="rounded-2xl bg-studio-900 border border-studio-700/80 p-4 sm:p-5 shadow-xl flex flex-col items-center">
+          <div class="w-full flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <h2 class="text-sm font-bold text-white">Pré-visualização ao Vivo</h2>
+            </div>
+            <button id="btn-refresh-preview" type="button" class="text-xs text-slate-400 hover:text-emerald-400 flex items-center gap-1 transition">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              Recarregar
+            </button>
+          </div>
+
+          <!-- Moldura de Smartphone -->
+          <div class="w-full max-w-[300px] aspect-[9/18.5] bg-studio-950 rounded-[2.2rem] p-2.5 border-[4px] border-studio-700 shadow-2xl relative flex flex-col overflow-hidden">
+            <!-- Barra de Status Simulada -->
+            <div id="phone-status-bar" class="h-6 px-4 flex items-center justify-between text-[10px] font-medium text-slate-300 bg-studio-950 relative z-10 shrink-0">
+              <span>12:00</span>
+              <div class="phone-notch absolute left-1/2 -translate-x-1/2 top-0"></div>
+              <div class="flex items-center gap-1">
+                <span>5G</span>
+                <span>100%</span>
+              </div>
+            </div>
+
+            <!-- Tela do App (Iframe Sandbox) -->
+            <div class="flex-1 bg-white rounded-b-[1.6rem] overflow-hidden relative">
+              <iframe id="preview-iframe" title="Pré-visualização do App" sandbox="allow-scripts allow-forms allow-modals" class="w-full h-full border-0 bg-white"></iframe>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-500 mt-3 text-center">
+            Simulação em WebView sandbox. O comportamento final pode variar conforme o Android.
+          </p>
+        </section>
+      </div>
+    </div>
+
+    <!-- Card 3: Modos de Geração -->
+    <section class="rounded-2xl bg-studio-900 border border-studio-700/80 p-4 sm:p-6 shadow-xl space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-400 font-bold text-xs flex items-center justify-center border border-emerald-500/30">3</span>
+          <h2 class="text-base font-bold text-white">Gerar Aplicativo</h2>
+        </div>
+
+        <!-- Seletor de Modo -->
+        <div class="flex flex-wrap gap-2">
+          <button data-mode="github" type="button" class="mode-tab px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-500 text-studio-950 transition">
+            Modo 1: Gerar e Baixar .APK Pronto
+          </button>
+          <button data-mode="zip" type="button" class="mode-tab px-3.5 py-2 text-xs font-semibold rounded-xl bg-studio-800 text-slate-300 hover:text-white border border-studio-700 transition">
+            Modo 2: Projeto Android (.ZIP)
+          </button>
+          <button data-mode="pwa" type="button" class="mode-tab px-3.5 py-2 text-xs font-semibold rounded-xl bg-studio-800 text-slate-300 hover:text-white border border-studio-700 transition">
+            Modo 3: PWA no Chrome
+          </button>
+        </div>
+      </div>
+
+      <!-- Painel Modo 1: Compilar e Baixar APK Pronto (GitHub API + Releases) -->
+      <div id="mode-panel-github" class="p-4 sm:p-5 rounded-2xl bg-studio-950/70 border border-emerald-500/30 space-y-4">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-semibold">
+            Download Direto do .APK • Sem extrair ZIP
+          </div>
+          <h3 class="text-base font-bold text-white">Gerar e Baixar APK Pronto (Compilação Automática)</h3>
+          <p class="text-xs sm:text-sm text-slate-400">
+            Cole seu <strong>GitHub Personal Access Token (Classic)</strong> uma única vez (permissões <code class="text-emerald-300">repo</code> e <code class="text-emerald-300">workflow</code>). O Studio compila o app Android na nuvem e inicia o download direto do arquivo <code class="text-emerald-300">.apk</code> nos seus Downloads.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-8">
+            <label for="gh-token" class="block text-xs font-medium text-slate-300 mb-1">GitHub Personal Access Token</label>
+            <input id="gh-token" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl bg-studio-900 border border-studio-700 focus:border-emerald-500 outline-none text-sm font-mono text-white" />
+          </div>
+          <div class="sm:col-span-4">
+            <button id="btn-cloud-build" type="button" class="w-full px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-studio-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Gerar e Baixar APK</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <label class="flex items-center gap-2 text-slate-400 cursor-pointer">
+            <input id="gh-save-token" type="checkbox" checked class="accent-emerald-500 rounded" />
+            <span>Salvar token neste navegador (não precisa digitar de novo)</span>
+          </label>
+          <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=HTML-para-APK-Studio" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:underline font-medium">
+            Criar token gratuito no GitHub &rarr;
+          </a>
+        </div>
+
+        <!-- Progresso e Logs do Cloud Build -->
+        <div id="gh-build-status" class="hidden space-y-3 pt-3 border-t border-studio-800">
+          <div class="flex items-center justify-between text-xs">
+            <span id="gh-status-text" class="font-semibold text-emerald-400">Iniciando...</span>
+            <span id="gh-progress-pct" class="font-mono text-slate-400">0%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-studio-800 overflow-hidden">
+            <div id="gh-progress-bar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 5%"></div>
+          </div>
+          <pre id="gh-logs" class="p-3 rounded-xl bg-studio-900 border border-studio-800 font-mono text-[11px] text-slate-300 max-h-40 overflow-y-auto whitespace-pre-wrap"></pre>
+
+          <!-- Botões de Download Final -->
+          <div id="gh-result-actions" class="hidden space-y-3 pt-1">
+            <div class="flex flex-wrap gap-2">
+              <a id="btn-gh-download-apk" href="#" target="_blank" rel="noopener noreferrer" download class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-studio-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Baixar .APK Pronto</span>
+              </a>
+              <button id="btn-gh-copy-link" type="button" class="px-4 py-3 rounded-xl bg-studio-800 hover:bg-studio-700 text-emerald-300 font-semibold text-xs border border-emerald-500/30 transition flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span>Copiar Link do APK</span>
+              </button>
+              <a id="link-gh-actions" href="#" target="_blank" rel="noopener noreferrer" class="px-4 py-3 rounded-xl bg-studio-800 hover:bg-studio-700 text-slate-200 font-semibold text-xs border border-studio-700 transition flex items-center">
+                Ver no GitHub
+              </a>
+            </div>
+            <div class="space-y-1">
+              <label for="gh-apk-url-input" class="block text-[11px] text-slate-400">Link direto do .APK (caso queira colar direto no Chrome):</label>
+              <input id="gh-apk-url-input" type="text" readonly class="w-full px-3 py-2 rounded-xl bg-studio-900 border border-studio-800 font-mono text-[11px] text-emerald-300 select-all outline-none" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Painel Modo 2: Projeto Android .ZIP -->
+      <div id="mode-panel-zip" class="hidden p-4 sm:p-5 rounded-2xl bg-studio-950/70 border border-studio-700 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <h3 class="text-base font-bold text-white">Projeto Android Studio + GitHub Actions (.ZIP)</h3>
+            <p class="text-xs sm:text-sm text-slate-400 max-w-2xl">
+              Baixa o projeto Android WebView completo em Kotlin (<code class="text-slate-200">MainActivity.kt</code>, <code class="text-slate-200">AndroidManifest.xml</code>, ícones redimensionados e seu <code class="text-slate-200">index.html</code>) caso queira abrir no Android Studio ou subir manualmente.
+            </p>
+          </div>
+          <button id="btn-download-zip" type="button" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-studio-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2 shrink-0">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Baixar Projeto .ZIP</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Painel Modo 3: PWA Standalone -->
+      <div id="mode-panel-pwa" class="hidden p-4 sm:p-5 rounded-2xl bg-studio-950/70 border border-studio-700 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <h3 class="text-base font-bold text-white">Versão Instalável no Chrome (PWA Standalone)</h3>
+            <p class="text-xs sm:text-sm text-slate-400 max-w-2xl">
+              Gera um único arquivo <code class="text-slate-200">.html</code> turbinado com seu ícone em Base64, meta tags mobile (<code class="text-emerald-300">mobile-web-app-capable</code>) e manifesto dinâmico para abrir em tela cheia pelo Chrome do celular, sem precisar de compilação.
+            </p>
+          </div>
+          <button id="btn-download-pwa" type="button" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-studio-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2 shrink-0">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            <span>Baixar HTML PWA</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="border-t border-studio-800/80 py-5 text-center text-xs text-slate-500">
+    <p>HTML para APK Studio • Execução local no navegador com JSZip &amp; HTML5 Canvas</p>
+  </footer>
+
+  <!-- Canvas ocultos para redimensionamento de ícones (512x512 e 192x192) -->
+  <canvas id="canvas-512" width="512" height="512" class="hidden"></canvas>
+  <canvas id="canvas-192" width="192" height="192" class="hidden"></canvas>
+
+  <script>
+    /**
+     * HTML para APK Studio - Lógica Principal
+     * Tudo em um único arquivo: Preview, Canvas Icons, JSZip Android Project, GitHub API Cloud Build e PWA.
+     */
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. ESTADO DA APLICAÇÃO
+      // ==========================================
+      const state = {
+        htmlContent: '',
+        extraAssets: {}, // Arquivos extras (CSS/JS/imagens) extraídos de um .ZIP
+        customIconImage: null, // HTMLImageElement se o usuário subiu um ícone
+        packageManuallyEdited: false,
+        ghBuildRunning: false,
+        ghApkDownloadUrl: null,
+      };
+
+      // ==========================================
+      // 2. ELEMENTOS DO DOM
+      // ==========================================
+      const el = {
+        toastContainer: document.getElementById('toast-container'),
+        btnLoadSample: document.getElementById('btn-load-sample'),
+        btnToggleInfo: document.getElementById('btn-toggle-info'),
+        panelInfo: document.getElementById('panel-info'),
+        iconInfoChevron: document.getElementById('icon-info-chevron'),
+
+        tabUpload: document.getElementById('tab-upload'),
+        tabPaste: document.getElementById('tab-paste'),
+        viewUpload: document.getElementById('view-upload'),
+        viewPaste: document.getElementById('view-paste'),
+        dropZone: document.getElementById('drop-zone'),
+        htmlFileInput: document.getElementById('html-file-input'),
+        fileStatus: document.getElementById('file-status'),
+        fileNameLabel: document.getElementById('file-name-label'),
+        fileSizeLabel: document.getElementById('file-size-label'),
+        btnClearHtml: document.getElementById('btn-clear-html'),
+        htmlCodeInput: document.getElementById('html-code-input'),
+        charCount: document.getElementById('char-count'),
+
+        iconPreviewCanvas: document.getElementById('icon-preview-canvas'),
+        iconFileInput: document.getElementById('icon-file-input'),
+        btnResetIcon: document.getElementById('btn-reset-icon'),
+        canvas512: document.getElementById('canvas-512'),
+        canvas192: document.getElementById('canvas-192'),
+
+        appName: document.getElementById('app-name'),
+        packageId: document.getElementById('package-id'),
+        appVersion: document.getElementById('app-version'),
+        screenOrientation: document.getElementById('screen-orientation'),
+        optJs: document.getElementById('opt-js'),
+        optDom: document.getElementById('opt-dom'),
+        optInternet: document.getElementById('opt-internet'),
+        optFullscreen: document.getElementById('opt-fullscreen'),
+        optZoom: document.getElementById('opt-zoom'),
+
+        previewIframe: document.getElementById('preview-iframe'),
+        phoneStatusBar: document.getElementById('phone-status-bar'),
+        btnRefreshPreview: document.getElementById('btn-refresh-preview'),
+
+        modeTabs: document.querySelectorAll('.mode-tab'),
+        modePanels: {
+          zip: document.getElementById('mode-panel-zip'),
+          github: document.getElementById('mode-panel-github'),
+          pwa: document.getElementById('mode-panel-pwa'),
+        },
+
+        btnDownloadZip: document.getElementById('btn-download-zip'),
+        btnDownloadPwa: document.getElementById('btn-download-pwa'),
+
+        ghToken: document.getElementById('gh-token'),
+        ghSaveToken: document.getElementById('gh-save-token'),
+        btnCloudBuild: document.getElementById('btn-cloud-build'),
+        ghBuildStatus: document.getElementById('gh-build-status'),
+        ghStatusText: document.getElementById('gh-status-text'),
+        ghProgressPct: document.getElementById('gh-progress-pct'),
+        ghProgressBar: document.getElementById('gh-progress-bar'),
+        ghLogs: document.getElementById('gh-logs'),
+        ghResultActions: document.getElementById('gh-result-actions'),
+        btnGhDownloadApk: document.getElementById('btn-gh-download-apk'),
+        btnGhCopyLink: document.getElementById('btn-gh-copy-link'),
+        ghApkUrlInput: document.getElementById('gh-apk-url-input'),
+        linkGhActions: document.getElementById('link-gh-actions'),
+      };
+
+      // ==========================================
+      // 3. UTILITÁRIOS (TOAST, SANITIZAÇÃO, BASE64)
+      // ==========================================
+      function showToast(message, type = 'success') {
+        const colors = {
+          success: 'bg-studio-900 border-emerald-500/60 text-emerald-200',
+          error: 'bg-studio-900 border-rose-500/60 text-rose-200',
+          info: 'bg-studio-900 border-sky-500/60 text-sky-200',
+        };
+        const toast = document.createElement('div');
+        toast.className = `toast-enter pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs sm:text-sm font-medium flex items-center justify-between gap-3 ${colors[type] || colors.info}`;
+        toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+        el.toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => toast.remove(), 260);
+        }, 3800);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function escapeXml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, "\\'");
+      }
+
+      function generatePackageIdFromName(name) {
+        const clean = (name || 'meuapp')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '');
+        const segment = clean && /^[a-z]/.test(clean) ? clean : 'app' + clean;
+        return `com.${segment || 'meuapp'}.web`;
+      }
+
+      function sanitizePackageId(pkg) {
+        const parts = (pkg || 'com.meuapp.web')
+          .toLowerCase()
+          .split('.')
+          .map(p => p.replace(/[^a-z0-9_]/g, ''))
+          .filter(Boolean)
+          .map(p => (/^[0-9]/.test(p) ? 'a' + p : p));
+        if (parts.length < 2) return 'com.meuapp.web';
+        return parts.join('.');
+      }
+
+      // Converte string UTF-8 para Base64 seguro para API do GitHub
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
+      }
+
+      // ==========================================
+      // 4. HTML DE EXEMPLO & PRÉ-VISUALIZAÇÃO
+      // ==========================================
+      const SAMPLE_HTML = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>App de Exemplo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f172a, #064e3b);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 20px;
+      padding: 28px 20px;
+      width: 100%;
+      max-width: 320px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.35);
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 8px; color: #34d399; }
+    p { font-size: 0.9rem; color: #cbd5e1; margin-bottom: 20px; line-height: 1.4; }
+    .counter { font-size: 3rem; font-weight: 800; margin: 12px 0 20px; }
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: #10b981;
+      color: #022c22;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    button:active { transform: scale(0.98); }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Meu App Android</h1>
+    <p>Este HTML está rodando perfeitamente dentro da WebView!</p>
+    <div class="counter" id="count">0</div>
+    <button onclick="inc()">Toque para contar</button>
+  </div>
+  <script>
+    let n = Number(localStorage.getItem('demo_count') || 0);
+    const el = document.getElementById('count');
+    el.textContent = n;
+    function inc() {
+      n++;
+      el.textContent = n;
+      try { localStorage.setItem('demo_count', n); } catch(e) {}
+    }
+  <\/script>
+</body>
+</html>`;
+
+      function updatePreview() {
+        const html = state.htmlContent.trim();
+        if (!html) {
+          el.previewIframe.srcdoc = `<!DOCTYPE html><html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font-family:sans-serif;background:#0f141a;color:#64748b;text-align:center;padding:20px;"><div><p style="font-size:14px;margin:0 0 8px;">Nenhum HTML carregado</p><p style="font-size:12px;opacity:0.7;margin:0;">Suba um arquivo ou clique em <b>Testar Exemplo</b>.</p></div></body></html>`;
+        } else {
+          el.previewIframe.srcdoc = html;
+        }
+        el.phoneStatusBar.style.display = el.optFullscreen.checked ? 'none' : 'flex';
+      }
+
+      function setHtmlContent(content, fileName = null) {
+        state.htmlContent = content;
+        el.htmlCodeInput.value = content;
+        el.charCount.textContent = `${content.length.toLocaleString('pt-BR')} caracteres`;
+
+        if (fileName) {
+          el.fileNameLabel.textContent = fileName;
+          el.fileSizeLabel.textContent = `(${(new Blob([content]).size / 1024).toFixed(1)} KB)`;
+          el.fileStatus.classList.remove('hidden');
+          el.fileStatus.classList.add('flex');
+        }
+        updatePreview();
+      }
+
+      // ==========================================
+      // 5. GERAÇÃO E REDIMENSIONAMENTO DE ÍCONE (CANVAS)
+      // ==========================================
+      function drawIconToCanvas(canvas, img) {
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        if (img) {
+          // Desenha imagem centralizada (cover)
+          const scale = Math.max(w / img.width, h / img.height);
+          const sw = img.width * scale;
+          const sh = img.height * scale;
+          ctx.drawImage(img, (w - sw) / 2, (h - sh) / 2, sw, sh);
+        } else {
+          // Gera ícone padrão elegante com inicial do nome do app
+          const grad = ctx.createLinearGradient(0, 0, w, h);
+          grad.addColorStop(0, '#10b981');
+          grad.addColorStop(1, '#064e3b');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+
+          // Brilho sutil
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.beginPath();
+          ctx.arc(w * 0.25, h * 0.25, w * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+
+          const initial = (el.appName.value.trim()[0] || 'A').toUpperCase();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `800 ${Math.round(w * 0.52)}px Inter, system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(initial, w / 2, h / 2 + w * 0.03);
+        }
+      }
+
+      function renderAllIcons() {
+        drawIconToCanvas(el.iconPreviewCanvas, state.customIconImage);
+        drawIconToCanvas(el.canvas512, state.customIconImage);
+        drawIconToCanvas(el.canvas192, state.customIconImage);
+      }
+
+      function getIconBase64(canvas) {
+        // Retorna apenas a parte base64 sem prefixo data:image/png;base64,
+        return canvas.toDataURL('image/png').split(',')[1];
+      }
+
+      // ==========================================
+      // 6. GERADOR DE ARQUIVOS DO PROJETO ANDROID
+      // ==========================================
+      function getAppConfig() {
+        const name = el.appName.value.trim() || 'Meu App';
+        const pkg = sanitizePackageId(el.packageId.value.trim());
+        const version = el.appVersion.value.trim() || '1.0.0';
+        return {
+          name,
+          pkg,
+          pkgPath: pkg.replace(/\./g, '/'),
+          version,
+          orientation: el.screenOrientation.value,
+          js: el.optJs.checked,
+          dom: el.optDom.checked,
+          internet: el.optInternet.checked,
+          fullscreen: el.optFullscreen.checked,
+          zoom: el.optZoom.checked,
+          html: state.htmlContent.trim(),
+        };
+      }
+
+      /**
+       * Monta um dicionário { caminhoArquivo: { content, isBase64 } }
+       * Usado tanto pelo Modo 1 (.ZIP) quanto pelo Modo 2 (GitHub API).
+       */
+      function buildAndroidProjectFiles(cfg) {
+        const files = {};
+
+        files['settings.gradle'] = {
+          content: `pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "${cfg.name.replace(/"/g, '')}"
+include ':app'
+`,
+          isBase64: false,
+        };
+
+        files['build.gradle'] = {
+          content: `plugins {
+    id 'com.android.application' version '8.5.0' apply false
+    id 'org.jetbrains.kotlin.android' version '1.9.24' apply false
+}
+`,
+          isBase64: false,
+        };
+
+        files['gradle.properties'] = {
+          content: `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+kotlin.code.style=official
+android.nonTransitiveRClass=true
+`,
+          isBase64: false,
+        };
+
+        files['app/build.gradle'] = {
+          content: `plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace '${cfg.pkg}'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "${cfg.pkg}"
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName "${cfg.version}"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}
+`,
+          isBase64: false,
+        };
+
+        const internetPerm = cfg.internet
+          ? '    <uses-permission android:name="android.permission.INTERNET" />\n'
+          : '';
+        const orientationAttr = cfg.orientation !== 'unspecified'
+          ? `\n            android:screenOrientation="${cfg.orientation}"`
+          : '';
+
+        files['app/src/main/AndroidManifest.xml'] = {
+          content: `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+${internetPerm}
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
+        android:theme="@style/Theme.App">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"${orientationAttr}>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+`,
+          isBase64: false,
+        };
+
+        files['app/src/main/res/values/strings.xml'] = {
+          content: `<resources>
+    <string name="app_name">${escapeXml(cfg.name)}</string>
+</resources>
+`,
+          isBase64: false,
+        };
+
+        files['app/src/main/res/values/themes.xml'] = {
+          content: `<resources>
+    <style name="Theme.App" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#090d11</item>
+    </style>
+</resources>
+`,
+          isBase64: false,
+        };
+
+        const fullscreenCode = cfg.fullscreen
+          ? `
+        // Modo Tela Cheia / Imersivo
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+`
+          : '';
+
+        files[`app/src/main/java/${cfg.pkgPath}/MainActivity.kt`] = {
+          content: `package ${cfg.pkg}
+
+import android.annotation.SuppressLint
+import android.os.Bundle
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var webView: WebView
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+${fullscreenCode}
+        webView = WebView(this)
+        setContentView(webView)
+
+        webView.settings.apply {
+            javaScriptEnabled = ${cfg.js}
+            domStorageEnabled = ${cfg.dom}
+            allowFileAccess = true
+            allowContentAccess = true
+            builtInZoomControls = ${cfg.zoom}
+            displayZoomControls = false
+            setSupportZoom(${cfg.zoom})
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        }
+
+        webView.webViewClient = WebViewClient()
+        webView.webChromeClient = WebChromeClient()
+        webView.loadUrl("file:///android_asset/index.html")
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    finish()
+                }
+            }
+        })
+    }
+}
+`,
+          isBase64: false,
+        };
+
+        // HTML do usuário dentro de assets
+        files['app/src/main/assets/index.html'] = {
+          content: cfg.html,
+          isBase64: false,
+        };
+
+        // Arquivos extras vindos de um .ZIP (CSS, JS, imagens, fontes)
+        Object.entries(state.extraAssets || {}).forEach(([relPath, assetObj]) => {
+          files[`app/src/main/assets/${relPath}`] = assetObj;
+        });
+
+        // Ícones redimensionados (512x512 e 192x192)
+        const icon512 = getIconBase64(el.canvas512);
+        const icon192 = getIconBase64(el.canvas192);
+        files['app/src/main/res/mipmap-xxxhdpi/ic_launcher.png'] = {
+          content: icon512,
+          isBase64: true,
+        };
+        files['app/src/main/res/mipmap-xxhdpi/ic_launcher.png'] = {
+          content: icon192,
+          isBase64: true,
+        };
+
+        // Nome limpo para o arquivo .apk final
+        const apkFileName = `${cfg.pkg}-v${cfg.version}.apk`;
+
+        // Workflow do GitHub Actions para compilar e publicar o .APK pronto para download direto
+        files['.github/workflows/build-apk.yml'] = {
+          content: `name: Compilar APK Android
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Compilar APK (Debug)
+        run: gradle assembleDebug --no-daemon
+
+      - name: Publicar APK pronto para download direto
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "${apkFileName}"
+          gh release create "v${cfg.version}" "${apkFileName}" --title "${cfg.name} v${cfg.version}" --notes "APK compilado automaticamente pelo HTML para APK Studio."
+
+      - name: Salvar cópia nos Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${cfg.pkg}-v${cfg.version}-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+`,
+          isBase64: false,
+        };
+
+        return files;
+      }
+
+      // ==========================================
+      // 7. MODO 1: DOWNLOAD DO PROJETO .ZIP
+      // ==========================================
+      async function handleDownloadZip() {
+        try {
+          const cfg = getAppConfig();
+          if (!cfg.html) {
+            showToast('Carregue ou cole um código HTML primeiro.', 'error');
+            return;
+          }
+          if (typeof JSZip === 'undefined') {
+            showToast('Biblioteca JSZip não carregou. Verifique sua conexão.', 'error');
+            return;
+          }
+
+          el.btnDownloadZip.disabled = true;
+          const files = buildAndroidProjectFiles(cfg);
+          const zip = new JSZip();
+
+          Object.entries(files).forEach(([path, fileObj]) => {
+            if (fileObj.isBase64) {
+              zip.file(path, fileObj.content, { base64: true });
+            } else {
+              zip.file(path, fileObj.content);
+            }
+          });
+
+          const blob = await zip.generateAsync({ type: 'blob' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${cfg.pkg}-android-project.zip`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+
+          showToast('Projeto Android .ZIP baixado com sucesso!', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Erro ao gerar o arquivo .ZIP.', 'error');
+        } finally {
+          el.btnDownloadZip.disabled = false;
+        }
+      }
+
+      // ==========================================
+      // 8. MODO 2: COMPILAR APK NA NUVEM (GITHUB API)
+      // ==========================================
+      function appendGhLog(msg) {
+        const time = new Date().toLocaleTimeString('pt-BR');
+        el.ghLogs.textContent += `[${time}] ${msg}\n`;
+        el.ghLogs.scrollTop = el.ghLogs.scrollHeight;
+      }
+
+      function setGhProgress(pct, statusText) {
+        el.ghProgressBar.style.width = `${pct}%`;
+        el.ghProgressPct.textContent = `${pct}%`;
+        if (statusText) el.ghStatusText.textContent = statusText;
+      }
+
+      async function ghFetch(endpoint, token, options = {}) {
+        const res = await fetch(`https://api.github.com${endpoint}`, {
+          ...options,
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+            ...(options.headers || {}),
+          },
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.message || `Erro HTTP ${res.status}`);
+        }
+        return res.json();
+      }
+
+      async function handleCloudBuild() {
+        if (state.ghBuildRunning) return;
+
+        const cfg = getAppConfig();
+        if (!cfg.html) {
+          showToast('Carregue ou cole um código HTML antes de compilar.', 'error');
+          return;
+        }
+
+        const token = el.ghToken.value.trim();
+        if (!token) {
+          showToast('Informe seu GitHub Personal Access Token.', 'error');
+          return;
+        }
+
+        if (el.ghSaveToken.checked) {
+          localStorage.setItem('html2apk_gh_token', token);
+        } else {
+          localStorage.removeItem('html2apk_gh_token');
+        }
+
+        state.ghBuildRunning = true;
+        state.ghApkDownloadUrl = null;
+        el.btnCloudBuild.disabled = true;
+        el.ghBuildStatus.classList.remove('hidden');
+        el.ghResultActions.classList.add('hidden');
+        el.ghLogs.textContent = '';
+
+        try {
+          setGhProgress(5, 'Autenticando no GitHub...');
+          appendGhLog('Verificando token de acesso...');
+          const user = await ghFetch('/user', token);
+          const owner = user.login;
+          appendGhLog(`Autenticado como @${owner}`);
+
+          // Criar repositório único
+          setGhProgress(12, 'Criando repositório...');
+          const repoName = `apk-${cfg.pkg.replace(/\./g, '-')}-${Date.now().toString().slice(-4)}`;
+          appendGhLog(`Criando repositório "${repoName}"...`);
+          const repo = await ghFetch('/user/repos', token, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: repoName,
+              description: `Gerado por HTML para APK Studio (${cfg.name})`,
+              private: false,
+              auto_init: false,
+            }),
+          });
+          appendGhLog(`Repositório criado: ${repo.html_url}`);
+
+          // Enviar arquivos do projeto Android
+          const files = buildAndroidProjectFiles(cfg);
+          const entries = Object.entries(files);
+          for (let i = 0; i < entries.length; i++) {
+            const [path, fileObj] = entries[i];
+            const pct = 15 + Math.round(((i + 1) / entries.length) * 35);
+            setGhProgress(pct, `Enviando arquivos (${i + 1}/${entries.length})...`);
+            appendGhLog(`Enviando ${path}...`);
+
+            const contentBase64 = fileObj.isBase64
+              ? fileObj.content
+              : utf8ToBase64(fileObj.content);
+
+            await ghFetch(`/repos/${owner}/${repoName}/contents/${path}`, token, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                message: `Add ${path}`,
+                content: contentBase64,
+              }),
+            });
+          }
+
+          // Aguardar início e conclusão do GitHub Actions
+          setGhProgress(55, 'Aguardando GitHub Actions iniciar...');
+          appendGhLog('Todos os arquivos enviados! Aguardando workflow de compilação...');
+          el.linkGhActions.href = `${repo.html_url}/actions`;
+
+          let runId = null;
+          let runStatus = 'queued';
+          let runConclusion = null;
+          const maxAttempts = 60; // até ~5 minutos
+
+          for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            await new Promise(r => setTimeout(r, 5000));
+            const runsData = await ghFetch(`/repos/${owner}/${repoName}/actions/runs`, token);
+            const run = runsData.workflow_runs && runsData.workflow_runs[0];
+
+            if (!run) {
+              appendGhLog(`Aguardando fila do Actions (${attempt})...`);
+              continue;
+            }
+
+            runId = run.id;
+            runStatus = run.status;
+            runConclusion = run.conclusion;
+            el.linkGhActions.href = run.html_url;
+
+            if (runStatus === 'queued') {
+              setGhProgress(62, 'Na fila de compilação...');
+              appendGhLog('Workflow na fila...');
+            } else if (runStatus === 'in_progress') {
+              const fakePct = Math.min(92, 65 + attempt * 2);
+              setGhProgress(fakePct, 'Compilando APK no servidor Android...');
+              appendGhLog('Compilando com Gradle + Java 17...');
+            } else if (runStatus === 'completed') {
+              break;
+            }
+          }
+
+          if (runConclusion !== 'success') {
+            throw new Error(`A compilação terminou com status: ${runConclusion || 'tempo esgotado'}. Verifique os logs no GitHub Actions.`);
+          }
+
+          setGhProgress(96, 'Obtendo link direto do APK...');
+          appendGhLog('Compilação concluída! Buscando arquivo .apk na Release...');
+
+          // Busca o link direto do arquivo .apk publicado na Release do repositório
+          let apkUrl = null;
+          let apkName = `${cfg.pkg}-v${cfg.version}.apk`;
+
+          for (let r = 0; r < 5; r++) {
+            try {
+              const release = await ghFetch(`/repos/${owner}/${repoName}/releases/latest`, token);
+              const apkAsset = release.assets && release.assets.find(a => a.name.endsWith('.apk'));
+              if (apkAsset && apkAsset.browser_download_url) {
+                apkUrl = apkAsset.browser_download_url;
+                apkName = apkAsset.name;
+                break;
+              }
+            } catch (e) {
+              await new Promise(res => setTimeout(res, 2500));
+            }
+          }
+
+          if (!apkUrl) {
+            throw new Error('APK compilado, mas o link direto da Release não foi encontrado. Clique em "Ver no GitHub".');
+          }
+
+          state.ghApkDownloadUrl = apkUrl;
+          el.btnGhDownloadApk.href = apkUrl;
+          el.btnGhDownloadApk.setAttribute('download', apkName);
+          el.ghApkUrlInput.value = apkUrl;
+
+          setGhProgress(100, 'APK pronto para download!');
+          appendGhLog(`APK pronto: ${apkName}`);
+          appendGhLog('Toque em "Baixar .APK Pronto" ou copie o link direto abaixo para abrir no Chrome.');
+          el.ghResultActions.classList.remove('hidden');
+          showToast('APK pronto! Toque no botão verde para baixar ou copie o link.', 'success');
+        } catch (err) {
+          console.error(err);
+          appendGhLog(`ERRO: ${err.message}`);
+          setGhProgress(100, 'Falha na compilação');
+          showToast(err.message || 'Erro ao compilar na nuvem.', 'error');
+        } finally {
+          state.ghBuildRunning = false;
+          el.btnCloudBuild.disabled = false;
+        }
+      }
+
+      // ==========================================
+      // 9. MODO 3: PWA STANDALONE NO CHROME
+      // ==========================================
+      function handleDownloadPwa() {
+        try {
+          const cfg = getAppConfig();
+          if (!cfg.html) {
+            showToast('Carregue ou cole um código HTML primeiro.', 'error');
+            return;
+          }
+
+          const icon192DataUrl = el.canvas192.toDataURL('image/png');
+          const icon512DataUrl = el.canvas512.toDataURL('image/png');
+
+          const manifestObj = {
+            name: cfg.name,
+            short_name: cfg.name.slice(0, 12),
+            display: cfg.fullscreen ? 'fullscreen' : 'standalone',
+            orientation: cfg.orientation === 'unspecified' ? 'any' : cfg.orientation,
+            background_color: '#090d11',
+            theme_color: '#090d11',
+            icons: [
+              { src: icon192DataUrl, sizes: '192x192', type: 'image/png' },
+              { src: icon512DataUrl, sizes: '512x512', type: 'image/png' },
+            ],
+          };
+
+          const manifestB64 = utf8ToBase64(JSON.stringify(manifestObj));
+          const pwaTags = `
+  <!-- Metadados PWA adicionados pelo HTML para APK Studio -->
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="${escapeHtml(cfg.name)}" />
+  <meta name="theme-color" content="#090d11" />
+  <link rel="icon" type="image/png" href="${icon192DataUrl}" />
+  <link rel="apple-touch-icon" href="${icon512DataUrl}" />
+  <link rel="manifest" href="data:application/manifest+json;base64,${manifestB64}" />
+`;
+
+          let finalHtml = cfg.html;
+          if (/<\/head>/i.test(finalHtml)) {
+            finalHtml = finalHtml.replace(/<\/head>/i, `${pwaTags}\n</head>`);
+          } else {
+            finalHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />${pwaTags}</head><body>${finalHtml}</body></html>`;
+          }
+
+          const blob = new Blob([finalHtml], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${cfg.pkg}-pwa.html`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+
+          showToast('HTML PWA baixado! Abra no Chrome e toque em "Adicionar à tela inicial".', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Erro ao gerar o arquivo PWA.', 'error');
+        }
+      }
+
+      // ==========================================
+      // 10. EVENTOS DE INTERFACE E UPLOAD
+      // ==========================================
+      // Painel explicativo recolhível
+      el.btnToggleInfo.addEventListener('click', () => {
+        el.panelInfo.classList.toggle('hidden');
+        el.iconInfoChevron.classList.toggle('rotate-180');
+      });
+
+      // Alternar abas Enviar Arquivo / Colar Código
+      el.tabUpload.addEventListener('click', () => {
+        el.viewUpload.classList.remove('hidden');
+        el.viewPaste.classList.add('hidden');
+        el.tabUpload.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-500 text-studio-950 transition';
+        el.tabPaste.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition';
+      });
+
+      el.tabPaste.addEventListener('click', () => {
+        el.viewUpload.classList.add('hidden');
+        el.viewPaste.classList.remove('hidden');
+        el.tabPaste.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-500 text-studio-950 transition';
+        el.tabUpload.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition';
+      });
+
+      // Upload de arquivo HTML ou ZIP
+      async function isZipFile(file) {
+        if (file.name.toLowerCase().endsWith('.zip') || file.type === 'application/zip') {
+          return true;
+        }
+        try {
+          const header = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+          // Assinatura mágica de arquivo ZIP: "PK\x03\x04"
+          return header[0] === 0x50 && header[1] === 0x4b && header[2] === 0x03 && header[3] === 0x04;
+        } catch {
+          return false;
+        }
+      }
+
+      async function readHtmlFile(file) {
+        if (!file) return;
+
+        // Se o usuário enviou um .ZIP, descompacta e localiza o index.html automaticamente
+        if (await isZipFile(file)) {
+          if (typeof JSZip === 'undefined') {
+            showToast('Biblioteca JSZip não carregou. Tente novamente.', 'error');
+            return;
+          }
+          try {
+            showToast('Arquivo .ZIP detectado! Procurando index.html...', 'info');
+            const zip = await JSZip.loadAsync(file);
+            const allEntries = Object.values(zip.files).filter(
+              (f) => !f.dir && !f.name.startsWith('__MACOSX/') && !f.name.includes('node_modules/')
+            );
+
+            // Prioriza pastas de build (dist, build, www, out) e depois raiz
+            const htmlFiles = allEntries.filter((f) => /\.html?$/i.test(f.name));
+            if (htmlFiles.length === 0) {
+              showToast('Nenhum arquivo .html encontrado dentro deste .ZIP.', 'error');
+              return;
+            }
+
+            const scoreHtml = (name) => {
+              const lower = name.toLowerCase();
+              if (/(^|\/)(dist|build|www|out)\/index\.html?$/.test(lower)) return 100;
+              if (/^index\.html?$/.test(lower)) return 90;
+              if (/\/index\.html?$/.test(lower)) return 80 - lower.split('/').length;
+              return 50 - lower.split('/').length;
+            };
+
+            htmlFiles.sort((a, b) => scoreHtml(b.name) - scoreHtml(a.name));
+            const mainHtmlEntry = htmlFiles[0];
+            const htmlText = await mainHtmlEntry.async('string');
+
+            // Extrai arquivos complementares da mesma pasta do index.html
+            const lastSlash = mainHtmlEntry.name.lastIndexOf('/');
+            const baseDir = lastSlash >= 0 ? mainHtmlEntry.name.slice(0, lastSlash + 1) : '';
+            const extraAssets = {};
+
+            for (const entry of allEntries) {
+              if (entry.name === mainHtmlEntry.name) continue;
+              if (!entry.name.startsWith(baseDir)) continue;
+              const relPath = entry.name.slice(baseDir.length);
+              if (!relPath || /^(android|ios|\.git)\//i.test(relPath)) continue;
+              extraAssets[relPath] = {
+                content: await entry.async('base64'),
+                isBase64: true,
+              };
+            }
+
+            state.extraAssets = extraAssets;
+            const extraCount = Object.keys(extraAssets).length;
+            setHtmlContent(htmlText, `${file.name} (${mainHtmlEntry.name})`);
+
+            if (/src\/(main|index)\.(tsx|jsx|ts)/i.test(htmlText)) {
+              showToast('Atenção: este ZIP parece um projeto fonte (React/Vite) sem build. Envie o HTML final ou a pasta dist/www.', 'error');
+            } else {
+              showToast(`ZIP carregado! index.html + ${extraCount} arquivo(s) extra(s).`, 'success');
+            }
+          } catch (err) {
+            console.error(err);
+            showToast('Não foi possível abrir o arquivo .ZIP.', 'error');
+          }
+          return;
+        }
+
+        // Arquivo HTML comum
+        state.extraAssets = {};
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          setHtmlContent(e.target.result || '', file.name);
+          showToast(`Arquivo "${file.name}" carregado!`, 'success');
+        };
+        reader.onerror = () => showToast('Erro ao ler o arquivo HTML.', 'error');
+        reader.readAsText(file);
+      }
+
+      el.htmlFileInput.addEventListener('change', (e) => readHtmlFile(e.target.files[0]));
+
+      // Drag and drop
+      el.dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.dropZone.classList.add('border-emerald-400', 'bg-emerald-500/5');
+      });
+      el.dropZone.addEventListener('dragleave', () => {
+        el.dropZone.classList.remove('border-emerald-400', 'bg-emerald-500/5');
+      });
+      el.dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.dropZone.classList.remove('border-emerald-400', 'bg-emerald-500/5');
+        const file = e.dataTransfer.files[0];
+        readHtmlFile(file);
+      });
+
+      el.btnClearHtml.addEventListener('click', () => {
+        el.htmlFileInput.value = '';
+        state.extraAssets = {};
+        el.fileStatus.classList.add('hidden');
+        el.fileStatus.classList.remove('flex');
+        setHtmlContent('');
+      });
+
+      // Digitação / colagem direta
+      let previewTimer;
+      el.htmlCodeInput.addEventListener('input', () => {
+        state.htmlContent = el.htmlCodeInput.value;
+        el.charCount.textContent = `${state.htmlContent.length.toLocaleString('pt-BR')} caracteres`;
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(updatePreview, 350);
+      });
+
+      // Botão carregar exemplo
+      el.btnLoadSample.addEventListener('click', () => {
+        setHtmlContent(SAMPLE_HTML, 'exemplo-contador.html');
+        showToast('HTML de exemplo carregado na pré-visualização!', 'success');
+      });
+
+      // Nome do App -> atualiza Package ID e Ícone padrão
+      el.appName.addEventListener('input', () => {
+        if (!state.packageManuallyEdited) {
+          el.packageId.value = generatePackageIdFromName(el.appName.value);
+        }
+        if (!state.customIconImage) {
+          renderAllIcons();
+        }
+      });
+
+      el.packageId.addEventListener('input', () => {
+        state.packageManuallyEdited = true;
+      });
+
+      el.optFullscreen.addEventListener('change', updatePreview);
+      el.btnRefreshPreview.addEventListener('click', updatePreview);
+
+      // Upload de Ícone
+      el.iconFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            state.customIconImage = img;
+            renderAllIcons();
+            el.btnResetIcon.classList.remove('hidden');
+            showToast('Ícone redimensionado para 512x512 e 192x192!', 'success');
+          };
+          img.onerror = () => showToast('Imagem inválida.', 'error');
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      el.btnResetIcon.addEventListener('click', () => {
+        state.customIconImage = null;
+        el.iconFileInput.value = '';
+        el.btnResetIcon.classList.add('hidden');
+        renderAllIcons();
+      });
+
+      // Abas dos 3 Modos de Geração
+      el.modeTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.mode;
+          el.modeTabs.forEach((b) => {
+            b.className = 'mode-tab px-3.5 py-2 text-xs font-semibold rounded-xl bg-studio-800 text-slate-300 hover:text-white border border-studio-700 transition';
+          });
+          btn.className = 'mode-tab px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-500 text-studio-950 transition';
+
+          Object.entries(el.modePanels).forEach(([key, panel]) => {
+            panel.classList.toggle('hidden', key !== mode);
+          });
+        });
+      });
+
+      // Botões de ação
+      el.btnDownloadZip.addEventListener('click', handleDownloadZip);
+      el.btnDownloadPwa.addEventListener('click', handleDownloadPwa);
+      el.btnCloudBuild.addEventListener('click', handleCloudBuild);
+
+      el.btnGhCopyLink.addEventListener('click', () => {
+        if (!state.ghApkDownloadUrl) return;
+        try {
+          el.ghApkUrlInput.select();
+          el.ghApkUrlInput.setSelectionRange(0, 99999);
+          document.execCommand('copy');
+          showToast('Link do APK copiado! Cole na barra do Chrome para baixar.', 'success');
+        } catch (err) {
+          showToast('Selecione e copie o link na caixa abaixo.', 'info');
+        }
+      });
+
+      // Inicialização ao carregar
+      window.addEventListener('DOMContentLoaded', () => {
+        renderAllIcons();
+        updatePreview();
+
+        const savedToken = localStorage.getItem('html2apk_gh_token');
+        if (savedToken) {
+          el.ghToken.value = savedToken;
+          el.ghSaveToken.checked = true;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
